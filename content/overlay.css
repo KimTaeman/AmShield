@@ -1,0 +1,6 @@
+/*
+ * AmShield — Overlay CSS
+ * Note: All overlay styles are injected via Shadow DOM in overlay.js
+ * to ensure complete isolation from host page styles.
+ * This file is kept for reference and project structure completeness.
+ */

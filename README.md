@@ -2,7 +2,7 @@
 
 **Real-time personal info protection for kids, powered by privacy.**
 
-> Built at **FOSSASIA Hackathon 2026** -- *Secure by Design: Privacy-First Digital Safety for Young Users*
+> Built at **FOSSASIA Hackathon 2026** - *Secure by Design: Privacy-First Digital Safety for Young Users*
 
 ---
 
@@ -22,28 +22,28 @@ When AmShield detects sensitive information, it shows a clean, approachable warn
 
 AmShield is built on a fundamental principle: **safety WITHOUT surveillance**.
 
-- **100% on-device processing** -- All text detection and pattern matching runs locally in the browser. No keystrokes, typed text, or field contents are ever transmitted to any server.
-- **Zero network calls** -- The extension makes absolutely no API calls, no analytics, no telemetry. Verifiable by inspecting the Network tab in DevTools.
-- **Parents see only aggregate counts** -- The dashboard shows "3 warnings today" -- never what was typed or which sites were visited.
-- **Architecturally incapable of surveillance** -- There is no server endpoint, no data collection code, no transmission mechanism. The extension physically cannot leak what the child types.
-- **Encrypted local storage** -- Protected information (child's name, address, etc.) is encrypted with AES-256-GCM via the Web Crypto API before being stored in `chrome.storage.local`. Even if someone accesses the extension data directly, they cannot read the protected info without the device-specific encryption key.
+- **100% on-device processing** - All text detection and pattern matching runs locally in the browser. No keystrokes, typed text, or field contents are ever transmitted to any server.
+- **Zero network calls** - The extension makes absolutely no API calls, no analytics, no telemetry. Verifiable by inspecting the Network tab in DevTools.
+- **Parents see only aggregate counts** - The dashboard shows "3 warnings today" never what was typed or which sites were visited.
+- **Architecturally incapable of surveillance** - There is no server endpoint, no data collection code, no transmission mechanism. The extension physically cannot leak what the child types.
+- **Encrypted local storage** - Protected information (child's name, address, etc.) is encrypted with AES-256-GCM via the Web Crypto API before being stored in `chrome.storage.local`. Even if someone accesses the extension data directly, they cannot read the protected info without the device-specific encryption key.
 
 ---
 
 ## Features
 
-- **Real-time detection** -- Detects personal info as the child types, before it's sent
+- **Real-time detection** - Detects personal info as the child types, before it's sent
 - **Two-layer detection engine:**
   - **Layer 1:** Exact/fuzzy matching against parent-configured protected information (names, addresses, phone numbers, school, email, custom phrases)
   - **Layer 2:** Regex-based pattern detection for phone numbers, email addresses, age declarations, home addresses, location sharing, and school names
-- **Context-aware risk scoring** -- Reduces false positives by analyzing field context (login forms = low risk, chat boxes = high risk)
-- **Clean warning overlay** -- Professional, approachable design with SVG icons and clear choices (Remove / Allow / Dismiss)
-- **Shadow DOM isolation** -- Warning overlay styles never conflict with host page CSS
-- **Dynamic field detection** -- MutationObserver + document-level event delegation + periodic polling covers all editors including CodeMirror, React, Vue, and SPAs
-- **AES-256-GCM encryption** -- All protected info is encrypted at rest using the Web Crypto API
-- **Parent dashboard** -- Stats display with hidden edit access (triple-click to reveal)
-- **Daily warning badge** -- Extension icon shows today's warning count
-- **Works everywhere** -- Any website, any input field, any chat box
+- **Context-aware risk scoring** - Reduces false positives by analyzing field context (login forms = low risk, chat boxes = high risk)
+- **Clean warning overlay** - Professional, approachable design with SVG icons and clear choices (Remove / Allow / Dismiss)
+- **Shadow DOM isolation** - Warning overlay styles never conflict with host page CSS
+- **Dynamic field detection** - MutationObserver + document-level event delegation + periodic polling covers all editors including CodeMirror, React, Vue, and SPAs
+- **AES-256-GCM encryption** - All protected info is encrypted at rest using the Web Crypto API
+- **Parent dashboard** - Stats display with hidden edit access (triple-click to reveal)
+- **Daily warning badge** - Extension icon shows today's warning count
+- **Works everywhere** - Any website, any input field, any chat box
 
 ---
 
@@ -55,7 +55,7 @@ AmShield is built on a fundamental principle: **safety WITHOUT surveillance**.
 4. Click **"Load unpacked"**
 5. Select the `AmShield` folder
 6. Click the AmShield icon in the toolbar to set up protected information
-7. Start browsing -- AmShield is now active on all websites
+7. Start browsing - AmShield is now active on all websites
 
 ---
 
@@ -63,10 +63,10 @@ AmShield is built on a fundamental principle: **safety WITHOUT surveillance**.
 
 ### Detection Layers
 
-**Layer 1 -- Protected Info Matching:**
+**Layer 1 - Protected Info Matching:**
 Parents enter their child's personal information (name, address, school, phone, email, family names, custom phrases). The detection engine normalizes text and performs fuzzy substring matching against this list on every keystroke.
 
-**Layer 2 -- PII Pattern Detection:**
+**Layer 2 - PII Pattern Detection:**
 Even without configured info, AmShield detects common PII patterns using regex:
 - Phone numbers in multiple formats
 - Email addresses
@@ -85,13 +85,13 @@ Each input field is scored for risk level:
 
 ## Tech Stack
 
-- **Pure JavaScript** -- No frameworks, no build step, no dependencies
-- **Chrome Extension Manifest V3** -- Modern extension architecture
-- **Web Crypto API** -- AES-256-GCM encryption for stored data
-- **Shadow DOM** -- Style-isolated warning overlay
-- **MutationObserver** -- Dynamic content detection
-- **chrome.storage.local** -- Encrypted local-only data storage
-- **chrome.alarms** -- Daily stat reset scheduling
+- **Pure JavaScript** - No frameworks, no build step, no dependencies
+- **Chrome Extension Manifest V3** - Modern extension architecture
+- **Web Crypto API** - AES-256-GCM encryption for stored data
+- **Shadow DOM** - Style-isolated warning overlay
+- **MutationObserver** - Dynamic content detection
+- **chrome.storage.local** - Encrypted local-only data storage
+- **chrome.alarms** - Daily stat reset scheduling
 
 ---
 
@@ -121,7 +121,7 @@ AmShield/
 
 ## License
 
-MIT License -- See [LICENSE](LICENSE) for details.
+MIT License - See [LICENSE](LICENSE) for details.
 
 ---
 
@@ -129,9 +129,9 @@ MIT License -- See [LICENSE](LICENSE) for details.
 
 *Built at FOSSASIA Hackathon 2026*
 
-Nichapa Jongsakulsiri	Film
-Theerawat Patthawee	(Champ)
-Nang Hayman Aye Mya	(Alora)
-Khin Nadi Ko	(Nadi)
-Napat Chang-Ekwong	(Pat)
-Yossapan Rujipornprasert	(Belle)
+- Nichapa Jongsakulsiri	(Film)
+- Theerawat Patthawee	(Champ)
+- Nang Hayman Aye Mya	(Alora)
+- Khin Nadi Ko	(Nadi)
+- Napat Chang-Ekwong	(Pat)
+- Yossapan Rujipornprasert	(Belle)

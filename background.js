@@ -1,4 +1,6 @@
-function updateBadge() {
+// ─── AmShield: Warning Badge & Stats ────────────────────────────────────────
+
+function updateWarningBadge() {
   const today = getDateKey(new Date());
 
   chrome.storage.local.get(['stats'], (result) => {
@@ -9,7 +11,9 @@ function updateBadge() {
       chrome.action.setBadgeText({ text: String(todayCount) });
       chrome.action.setBadgeBackgroundColor({ color: '#E17055' });
     } else {
-      chrome.action.setBadgeText({ text: '' });
+      chrome.storage.local.get(['enabled'], (data) => {
+        updateScrubberBadge(data.enabled !== false);
+      });
     }
   });
 }
@@ -45,7 +49,7 @@ function incrementStat(stat) {
 
     chrome.storage.local.set({ stats: stats }, () => {
       if (stat === 'warnings') {
-        updateBadge();
+        updateWarningBadge();
       }
     });
   });
@@ -78,6 +82,39 @@ function getStats(period) {
   });
 }
 
+chrome.alarms.create('midnightReset', {
+  when: getNextMidnight(),
+  periodInMinutes: 24 * 60
+});
+
+function getNextMidnight() {
+  const now = new Date();
+  const midnight = new Date(now);
+  midnight.setDate(midnight.getDate() + 1);
+  midnight.setHours(0, 0, 0, 0);
+  return midnight.getTime();
+}
+
+chrome.alarms.onAlarm.addListener((alarm) => {
+  if (alarm.name === 'midnightReset') {
+    updateWarningBadge();
+  }
+});
+
+// ─── CleanSend: Metadata Scrubber Badge & State ─────────────────────────────
+
+function updateScrubberBadge(enabled) {
+  if (!enabled) {
+    chrome.action.setBadgeText({ text: 'OFF' });
+    chrome.action.setBadgeBackgroundColor({ color: '#6b7280' });
+  } else {
+    chrome.action.setBadgeText({ text: '' });
+    chrome.action.setBadgeBackgroundColor({ color: '#5b4fcf' });
+  }
+}
+
+// ─── Message Handling ───────────────────────────────────────────────────────
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.action === 'incrementStat') {
     incrementStat(message.stat);
@@ -98,39 +135,63 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return false;
   }
 
+  if (message.type === 'FILES_SCRUBBED') {
+    chrome.storage.local.get(['scrubCount'], (data) => {
+      const newCount = (data.scrubCount || 0) + (message.count || 0);
+      chrome.storage.local.set({ scrubCount: newCount });
+    });
+    chrome.action.setBadgeText({ text: '✓' });
+    chrome.action.setBadgeBackgroundColor({ color: '#22c55e' });
+    setTimeout(() => {
+      updateWarningBadge();
+    }, 2000);
+    return false;
+  }
+
+  if (message.type === 'SET_ENABLED') {
+    chrome.storage.local.set({ enabled: message.enabled });
+    updateWarningBadge();
+    chrome.tabs.query({}, (tabs) => {
+      for (const tab of tabs) {
+        if (tab.id) {
+          chrome.tabs.sendMessage(tab.id, { type: 'SET_ENABLED', enabled: message.enabled })
+            .catch(() => {});
+        }
+      }
+    });
+    return false;
+  }
+
+  if (message.type === 'GET_STATS') {
+    chrome.storage.local.get(['scrubCount'], (data) => {
+      sendResponse({ scrubCount: data.scrubCount || 0 });
+    });
+    return true;
+  }
+
   return false;
 });
 
-chrome.alarms.create('midnightReset', {
-  when: getNextMidnight(),
-  periodInMinutes: 24 * 60
-});
+// ─── Lifecycle ──────────────────────────────────────────────────────────────
 
-function getNextMidnight() {
-  const now = new Date();
-  const midnight = new Date(now);
-  midnight.setDate(midnight.getDate() + 1);
-  midnight.setHours(0, 0, 0, 0);
-  return midnight.getTime();
-}
-
-chrome.alarms.onAlarm.addListener((alarm) => {
-  if (alarm.name === 'midnightReset') {
-    updateBadge();
-  }
-});
-
-chrome.runtime.onInstalled.addListener(() => {
-  updateBadge();
-  chrome.storage.local.get(['stats'], (result) => {
+chrome.runtime.onInstalled.addListener((details) => {
+  updateWarningBadge();
+  chrome.storage.local.get(['stats', 'enabled', 'scrubCount'], (result) => {
+    const updates = {};
     if (!result.stats) {
-      chrome.storage.local.set({
-        stats: { warnings: [], removed: [], allowed: [] }
-      });
+      updates.stats = { warnings: [], removed: [], allowed: [] };
+    }
+    if (details.reason === 'install') {
+      updates.enabled = true;
+      updates.scrubCount = 0;
+      updates.installedAt = Date.now();
+    }
+    if (Object.keys(updates).length) {
+      chrome.storage.local.set(updates);
     }
   });
 });
 
 chrome.runtime.onStartup.addListener(() => {
-  updateBadge();
+  updateWarningBadge();
 });

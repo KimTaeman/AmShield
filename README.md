@@ -44,6 +44,7 @@ AmShield is built on a fundamental principle: **safety WITHOUT surveillance**.
 - **Parent dashboard** - Stats display with hidden edit access (triple-click to reveal)
 - **Daily warning badge** - Extension icon shows today's warning count
 - **Works everywhere** - Any website, any input field, any chat box
+- **Metadata scrubbing** - Automatically strips GPS, timestamps, and device IDs from uploaded files before they leave the device
 
 ---
 
@@ -105,6 +106,10 @@ AmShield/
 │   ├── content.js             # Detection engine + input listeners
 │   ├── overlay.js             # Warning overlay UI (Shadow DOM)
 │   └── overlay.css            # Overlay styles reference
+├── lib/
+│   ├── content.js             # Metadata scrubber — intercepts file uploads
+│   ├── injected.js            # Page-context hooks for upload interception
+│   └── exif-stripper.js       # CDR library for stripping file metadata
 ├── popup/
 │   ├── popup.html             # Parent setup & dashboard
 │   ├── popup.js               # Popup logic + encryption

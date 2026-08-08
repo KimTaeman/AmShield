@@ -316,13 +316,13 @@
     document.addEventListener('DOMContentLoaded', ensureHostInDOM);
   }
 
-  var currentCallbacks = null;
+  var currentSession = null;
   var hideTimeout = null;
 
   function show(detectedType, callbacks) {
     if (hideTimeout) { clearTimeout(hideTimeout); hideTimeout = null; }
 
-    currentCallbacks = callbacks;
+    currentSession = { callbacks: callbacks };
 
     var types = detectedType.split(', ');
     var primaryType = types[0];
@@ -393,25 +393,34 @@
     overlay.classList.add('pb-hiding');
     hideTimeout = setTimeout(function () {
       overlay.classList.remove('pb-hiding');
-      currentCallbacks = null;
+      overlay.classList.remove('pb-animating-in');
+      currentSession = null;
     }, 250);
+  }
+
+  function runCurrentCallback(callbackName) {
+    var session = currentSession;
+    if (!session || !session.callbacks) return;
+    if (session.callbacks[callbackName]) {
+      session.callbacks[callbackName]();
+    }
   }
 
   shadow.querySelector('.pb-btn-remove').addEventListener('click', function (e) {
     e.preventDefault(); e.stopPropagation();
-    if (currentCallbacks && currentCallbacks.onRemove) currentCallbacks.onRemove();
+    runCurrentCallback('onRemove');
     hide();
   });
 
   shadow.querySelector('.pb-btn-allow').addEventListener('click', function (e) {
     e.preventDefault(); e.stopPropagation();
-    if (currentCallbacks && currentCallbacks.onAllow) currentCallbacks.onAllow();
+    runCurrentCallback('onAllow');
     hide();
   });
 
   shadow.querySelector('.pb-btn-close').addEventListener('click', function (e) {
     e.preventDefault(); e.stopPropagation();
-    if (currentCallbacks && currentCallbacks.onClose) currentCallbacks.onClose();
+    runCurrentCallback('onClose');
     hide();
   });
 

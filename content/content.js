@@ -6,9 +6,11 @@
 
   var protectedInfo = null;
   var extensionEnabled = true;
-  var activeWarningField = null;
   var processedFields = new WeakSet();
   var fieldTimers = new WeakMap();
+  var fieldStates = new WeakMap();
+  var formBlockCounts = new WeakMap();
+  var allowedPII = new Set();
 
   var PII_PATTERNS = {
     phone: [
@@ -152,118 +154,49 @@
     return str.toLowerCase().replace(/\s+/g, ' ').trim();
   }
 
-  function checkProtectedInfoMatch(text) {
-    if (!protectedInfo) return null;
-    var normalizedText = normalize(text);
-    if (normalizedText.length < 2) return null;
-
-    var names = [];
-    if (protectedInfo.firstName) names.push(protectedInfo.firstName);
-    if (protectedInfo.lastName) names.push(protectedInfo.lastName);
-    if (protectedInfo.firstName && protectedInfo.lastName) {
-      names.push(protectedInfo.firstName + ' ' + protectedInfo.lastName);
+  function getFieldState(field) {
+    if (!field) return null;
+    if (!fieldStates.has(field)) {
+      fieldStates.set(field, {
+        resolvedText: null,
+        activeWarningText: null,
+        activeWarning: false,
+        blocked: false,
+        lastCheckedText: ''
+      });
     }
-
-    for (var n = 0; n < names.length; n++) {
-      var normalizedName = normalize(names[n]);
-      if (normalizedName.length < 2) continue;
-      if (normalizedText.indexOf(normalizedName) !== -1 || normalizedName.indexOf(normalizedText) !== -1) {
-        if (normalizedText.length >= Math.min(3, normalizedName.length)) {
-          return { type: 'name', matched: names[n] };
-        }
-      }
-    }
-
-    if (protectedInfo.address) {
-      var normalizedAddr = normalize(protectedInfo.address);
-      if (normalizedAddr.length >= 3) {
-        var addrParts = normalizedAddr.split(/[,\s]+/).filter(function (p) { return p.length > 2; });
-        for (var a = 0; a < addrParts.length; a++) {
-          if (normalizedText.indexOf(addrParts[a]) !== -1 && addrParts[a].length >= 4) {
-            return { type: 'address', matched: protectedInfo.address };
-          }
-        }
-        if (normalizedText.indexOf(normalizedAddr) !== -1) {
-          return { type: 'address', matched: protectedInfo.address };
-        }
-      }
-    }
-
-    if (protectedInfo.school) {
-      var normalizedSchool = normalize(protectedInfo.school);
-      if (normalizedSchool.length >= 3) {
-        if (normalizedText.indexOf(normalizedSchool) !== -1 || normalizedSchool.indexOf(normalizedText) !== -1) {
-          if (normalizedText.length >= 3) {
-            return { type: 'school', matched: protectedInfo.school };
-          }
-        }
-      }
-    }
-
-    if (protectedInfo.phones && protectedInfo.phones.length > 0) {
-      var digitsInText = normalizedText.replace(/\D/g, '');
-      for (var p = 0; p < protectedInfo.phones.length; p++) {
-        var phoneDigits = protectedInfo.phones[p].replace(/\D/g, '');
-        if (phoneDigits.length >= 7 && digitsInText.indexOf(phoneDigits) !== -1) {
-          return { type: 'phone', matched: protectedInfo.phones[p] };
-        }
-      }
-    }
-
-    if (protectedInfo.email) {
-      var normalizedEmail = normalize(protectedInfo.email);
-      if (normalizedText.indexOf(normalizedEmail) !== -1) {
-        return { type: 'email', matched: protectedInfo.email };
-      }
-    }
-
-    if (protectedInfo.familyMembers && protectedInfo.familyMembers.length > 0) {
-      for (var f = 0; f < protectedInfo.familyMembers.length; f++) {
-        var normalizedMember = normalize(protectedInfo.familyMembers[f]);
-        if (normalizedMember.length >= 2 &&
-            normalizedText.indexOf(normalizedMember) !== -1 &&
-            normalizedText.length >= Math.min(3, normalizedMember.length)) {
-          return { type: 'family', matched: protectedInfo.familyMembers[f] };
-        }
-      }
-    }
-
-    if (protectedInfo.customPhrases && protectedInfo.customPhrases.length > 0) {
-      for (var c = 0; c < protectedInfo.customPhrases.length; c++) {
-        var normalizedPhrase = normalize(protectedInfo.customPhrases[c]);
-        if (normalizedPhrase.length >= 2 && normalizedText.indexOf(normalizedPhrase) !== -1) {
-          return { type: 'custom', matched: protectedInfo.customPhrases[c] };
-        }
-      }
-    }
-
-    return null;
+    return fieldStates.get(field);
   }
 
-  function checkPIIPatterns(text) {
-    if (text.length < 3) return null;
+  function normalizeFieldText(text) {
+    if (text === null || text === undefined) return '';
+    return normalize(String(text));
+  }
 
-    var types = Object.keys(PII_PATTERNS);
-    for (var t = 0; t < types.length; t++) {
-      var type = types[t];
-      var patterns = PII_PATTERNS[type];
-      for (var p = 0; p < patterns.length; p++) {
-        var match = text.match(patterns[p]);
-        if (match) {
-          if (type === 'age' && match[1]) {
-            var num = parseInt(match[1], 10);
-            if (match[1].length === 4) {
-              var currentYear = new Date().getFullYear();
-              if (num < currentYear - 18 || num > currentYear) continue;
-            } else {
-              if (num < 3 || num > 17) continue;
-            }
-          }
-          return { type: type, matched: match[0] };
-        }
-      }
-    }
-    return null;
+  function clearFieldTimer(field) {
+    if (!field || !fieldTimers.has(field)) return;
+    clearTimeout(fieldTimers.get(field));
+    fieldTimers.delete(field);
+  }
+
+  function shouldSkipWarning(field, text) {
+    var state = getFieldState(field);
+    if (!state) return false;
+
+    var normalizedText = normalizeFieldText(text);
+    if (!normalizedText) return true;
+    if (state.resolvedText && state.resolvedText === normalizedText) return true;
+    if (state.activeWarning && state.activeWarningText && state.activeWarningText === normalizedText) return true;
+    return false;
+  }
+
+  function markResolvedState(field, text) {
+    var state = getFieldState(field);
+    if (!state) return;
+    state.resolvedText = normalizeFieldText(text);
+    state.activeWarning = false;
+    state.activeWarningText = null;
+    state.lastCheckedText = normalizeFieldText(text);
   }
 
   function detectAllMatches(text) {
@@ -378,8 +311,12 @@
 
   function detectSensitiveInfo(text) {
     var matches = detectAllMatches(text);
-    if (matches.length === 0) return null;
-    return matches;
+    if (!matches || matches.length === 0) return null;
+    var filtered = matches.filter(function (match) {
+      return !allowedPII.has(normalize(match.matched));
+    });
+    if (filtered.length === 0) return [];
+    return filtered;
   }
 
   function getFieldValue(field) {
@@ -419,37 +356,61 @@
     delete field.dataset.AmShieldOriginalOutline;
   }
 
-  var submissionBlocked = false;
-
   function blockSubmission(field) {
-    submissionBlocked = true;
+    var state = getFieldState(field);
+    if (!state || state.blocked) return;
+    state.blocked = true;
+
     var form = field.closest ? field.closest('form') : null;
-    if (form && !form.dataset.AmShieldBlocked) {
-      form.dataset.AmShieldBlocked = 'true';
-      form.addEventListener('submit', handleBlockedSubmit, true);
+    if (form) {
+      var formState = formBlockCounts.get(form);
+      if (!formState) {
+        formState = { count: 0 };
+        formBlockCounts.set(form, formState);
+      }
+      formState.count += 1;
+      if (formState.count === 1) {
+        form.dataset.AmShieldBlocked = 'true';
+        form.addEventListener('submit', handleBlockedSubmit, true);
+      }
     }
+
+    field.dataset.AmShieldBlocked = 'true';
     field.addEventListener('keydown', handleBlockedKeydown, true);
   }
 
   function unblockSubmission(field) {
-    submissionBlocked = false;
+    var state = getFieldState(field);
+    if (!state || !state.blocked) return;
+    state.blocked = false;
+
     var form = field.closest ? field.closest('form') : null;
-    if (form && form.dataset.AmShieldBlocked) {
-      delete form.dataset.AmShieldBlocked;
-      form.removeEventListener('submit', handleBlockedSubmit, true);
+    if (form) {
+      var formState = formBlockCounts.get(form);
+      if (formState) {
+        formState.count = Math.max(0, formState.count - 1);
+        if (formState.count === 0) {
+          delete form.dataset.AmShieldBlocked;
+          form.removeEventListener('submit', handleBlockedSubmit, true);
+          formBlockCounts.delete(form);
+        }
+      }
     }
+
+    delete field.dataset.AmShieldBlocked;
     field.removeEventListener('keydown', handleBlockedKeydown, true);
   }
 
   function handleBlockedSubmit(e) {
-    if (submissionBlocked) {
+    var form = e.currentTarget || e.target;
+    if (form && form.dataset.AmShieldBlocked === 'true') {
       e.preventDefault();
       e.stopImmediatePropagation();
     }
   }
 
   function handleBlockedKeydown(e) {
-    if (submissionBlocked && e.key === 'Enter') {
+    if (e.key === 'Enter' && e.target && e.target.dataset.AmShieldBlocked === 'true') {
       e.preventDefault();
       e.stopImmediatePropagation();
     }
@@ -464,16 +425,41 @@
       clearTimeout(fieldTimers.get(field));
     }
 
+    var text = getFieldValue(field);
+    var normalizedText = normalizeFieldText(text);
+    if (!normalizedText || normalizedText.length < 2) {
+      var resetState = getFieldState(field);
+      if (resetState) {
+        resetState.lastCheckedText = '';
+        resetState.activeWarning = false;
+        resetState.activeWarningText = null;
+      }
+      return;
+    }
+
     fieldTimers.set(field, setTimeout(function () {
-      var text = getFieldValue(field);
-      if (text && text.length >= 2) {
-        processField(field, text);
+      var latestText = getFieldValue(field);
+      var latestNormalizedText = normalizeFieldText(latestText);
+      if (latestNormalizedText && latestNormalizedText.length >= 2) {
+        processField(field, latestText);
       }
     }, 500));
   }
 
   function processField(field, text) {
-    if (activeWarningField === field) return;
+    var state = getFieldState(field);
+    if (!state) return;
+
+    var normalizedText = normalizeFieldText(text);
+    var currentState = getFieldState(field);
+    if (currentState && currentState.activeWarning && currentState.activeWarningText && currentState.activeWarningText !== normalizedText) {
+      currentState.activeWarning = false;
+      currentState.activeWarningText = null;
+    }
+    if (currentState && currentState.resolvedText && currentState.resolvedText === normalizedText) {
+      return;
+    }
+    if (shouldSkipWarning(field, normalizedText)) return;
 
     if (!configLoaded) {
       loadProtectedInfo(function () {
@@ -488,14 +474,21 @@
     var detections = detectSensitiveInfo(text);
     if (!detections) return;
 
+    var pendingDetections = detections.filter(function (detection) {
+      return !allowedPII.has(normalize(detection.matched));
+    });
+    if (pendingDetections.length === 0) return;
+
     var typeLabels = [];
-    for (var d = 0; d < detections.length; d++) {
-      var label = TYPE_LABELS[detections[d].type] || 'personal information';
+    for (var d = 0; d < pendingDetections.length; d++) {
+      var label = TYPE_LABELS[pendingDetections[d].type] || 'personal information';
       if (typeLabels.indexOf(label) === -1) typeLabels.push(label);
     }
     var typeLabel = typeLabels.join(', ');
 
-    activeWarningField = field;
+    state.activeWarning = true;
+    state.activeWarningText = normalizedText;
+    state.lastCheckedText = normalizedText;
     addWarningHighlight(field);
     blockSubmission(field);
 
@@ -506,22 +499,31 @@
     if (window.__AmShieldOverlay) {
       window.__AmShieldOverlay.show(typeLabel, {
         onRemove: function () {
+          clearFieldTimer(field);
+          markResolvedState(field, state.activeWarningText || getFieldValue(field));
           clearFieldValue(field);
           removeWarningHighlight(field);
           unblockSubmission(field);
-          activeWarningField = null;
           try { chrome.runtime.sendMessage({ action: 'incrementStat', stat: 'removed' }); } catch (e) {}
         },
         onAllow: function () {
+          clearFieldTimer(field);
+          for (var a = 0; a < pendingDetections.length; a++) {
+            allowedPII.add(normalize(pendingDetections[a].matched));
+          }
+          markResolvedState(field, state.activeWarningText || getFieldValue(field));
           removeWarningHighlight(field);
           unblockSubmission(field);
-          activeWarningField = null;
           try { chrome.runtime.sendMessage({ action: 'incrementStat', stat: 'allowed' }); } catch (e) {}
         },
         onClose: function () {
+          clearFieldTimer(field);
+          var closeText = state.activeWarningText || getFieldValue(field);
+          markResolvedState(field, closeText);
           removeWarningHighlight(field);
           unblockSubmission(field);
-          activeWarningField = null;
+          state.activeWarning = false;
+          state.activeWarningText = null;
         }
       });
     }
@@ -635,19 +637,25 @@
     }
   }
 
-  var lastCheckedText = '';
-
   function pollFocusedElement() {
     if (!extensionEnabled) return;
     var el = document.activeElement;
     if (!el) return;
-    if (activeWarningField) return;
+
+    var state = getFieldState(el);
+    if (state && state.activeWarning) return;
 
     if (isInputField(el)) {
       var text = getFieldValue(el);
-      if (text && text.length >= 2 && text !== lastCheckedText) {
-        lastCheckedText = text;
+      var normalizedText = normalizeFieldText(text);
+
+      if (shouldSkipWarning(el, normalizedText)) return;
+
+      if (normalizedText && normalizedText.length >= 2 && normalizedText !== state.lastCheckedText) {
+        state.lastCheckedText = normalizedText;
         processField(el, text);
+      } else if (!normalizedText) {
+        state.lastCheckedText = '';
       }
     }
   }

@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>CleanSend — Test Page</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:ital,wght@0,400;0,600;1,400&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:      #070710;
+    --surface: #0e0e1c;
+    --border:  #1f1f38;
+    --accent:  #7c6af7;
+    --green:   #4ade80;
+    --red:     #f87171;
+    --yellow:  #fbbf24;
+    --text:    #e2dbff;
+    --muted:   #6b6b8a;
+  }
+
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh; padding: 40px 20px;
+  }
+
+  body::before {
+    content: '';
+    position: fixed; inset: 0; pointer-events: none;
+    background:
+      linear-gradient(rgba(124,106,247,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(124,106,247,0.04) 1px, transparent 1px);
+    background-size: 28px 28px;
+  }
+
+  .page { max-width: 860px; margin: 0 auto; position: relative; }
+
+  /* ── Header ── */
+  .hero { text-align: center; margin-bottom: 48px; }
+  .hero-badge {
+    display: inline-flex; align-items: center; gap: 7px;
+    background: rgba(124,106,247,0.1); border: 1px solid rgba(124,106,247,0.3);
+    border-radius: 20px; padding: 5px 14px; font-size: 12px; color: #a78bfa;
+    letter-spacing: 0.5px; margin-bottom: 20px;
+  }
+  h1 {
+    font-family: 'Space Mono', monospace;
+    font-size: clamp(24px, 4vw, 36px); font-weight: 700;
+    color: #fff; letter-spacing: -0.5px; line-height: 1.2;
+  }
+  .hero-sub { color: var(--muted); font-size: 15px; margin-top: 10px; line-height: 1.6; }
+
+  /* ── Extension status ── */
+  .ext-status {
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    padding: 12px 20px; border-radius: 10px; border: 1px solid;
+    font-size: 13px; font-weight: 500; margin-bottom: 40px; text-align: center;
+  }
+  .ext-status.detected   { background: rgba(74,222,128,0.07); border-color: rgba(74,222,128,0.3); color: var(--green); }
+  .ext-status.undetected { background: rgba(248,113,113,0.07); border-color: rgba(248,113,113,0.3); color: var(--red); }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .detected .status-dot   { background: var(--green); box-shadow: 0 0 6px var(--green); animation: pulse 2s infinite; }
+  .undetected .status-dot { background: var(--red); }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+  /* ── Steps ── */
+  .steps {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;
+    margin-bottom: 40px;
+  }
+  @media (max-width: 600px) { .steps { grid-template-columns: 1fr; } }
+  .step {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 16px;
+  }
+  .step-num { font-family: 'Space Mono', monospace; font-size: 11px; color: var(--accent); letter-spacing: 1px; margin-bottom: 6px; }
+  .step-title { font-size: 13px; font-weight: 600; color: #fff; margin-bottom: 4px; }
+  .step-desc { font-size: 11.5px; color: var(--muted); line-height: 1.5; }
+
+  /* ── Drop zone ── */
+  .dropzone {
+    border: 2px dashed var(--border); border-radius: 16px;
+    padding: 48px 24px; text-align: center; cursor: pointer;
+    transition: all 0.2s; position: relative; overflow: hidden;
+    background: var(--surface); margin-bottom: 32px;
+  }
+  .dropzone::after {
+    content: ''; position: absolute; inset: 0;
+    background: radial-gradient(ellipse at 50% 50%, rgba(124,106,247,0.1), transparent 70%);
+    opacity: 0; transition: opacity 0.3s;
+  }
+  .dropzone:hover, .dropzone.over { border-color: var(--accent); border-style: solid; }
+  .dropzone:hover::after, .dropzone.over::after { opacity: 1; }
+  .dz-icon { font-size: 40px; margin-bottom: 12px; }
+  .dz-title { font-size: 16px; font-weight: 600; color: #fff; }
+  .dz-title span { color: #a78bfa; text-decoration: underline; }
+  .dz-sub { font-size: 12.5px; color: var(--muted); margin-top: 6px; }
+  #fileInput { display: none; }
+
+  /* ── Results ── */
+  .results { display: flex; flex-direction: column; gap: 20px; }
+
+  .result-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; overflow: hidden;
+    animation: rise 0.4s cubic-bezier(0.34,1.2,0.64,1);
+  }
+  @keyframes rise { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
+
+  .card-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 18px; border-bottom: 1px solid var(--border);
+    background: rgba(255,255,255,0.02);
+  }
+  .card-title { font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .card-badges { display: flex; gap: 6px; }
+  .badge { font-size: 10.5px; padding: 3px 9px; border-radius: 20px; font-weight: 600; }
+  .badge.red    { background: rgba(248,113,113,0.12); color: var(--red); border: 1px solid rgba(248,113,113,0.2); }
+  .badge.green  { background: rgba(74,222,128,0.12);  color: var(--green); border: 1px solid rgba(74,222,128,0.2); }
+  .badge.yellow { background: rgba(251,191,36,0.12);  color: var(--yellow); border: 1px solid rgba(251,191,36,0.2); }
+  .badge.purple { background: rgba(124,106,247,0.12); color: #a78bfa; border: 1px solid rgba(124,106,247,0.2); }
+
+  /* ── Before/After columns ── */
+  .cols { display: grid; grid-template-columns: 1fr 1fr; }
+  @media (max-width: 600px) { .cols { grid-template-columns: 1fr; } }
+
+  .col { padding: 16px 18px; }
+  .col:first-child { border-right: 1px solid var(--border); }
+  .col-header {
+    display: flex; align-items: center; gap: 7px;
+    font-size: 11px; font-weight: 700; letter-spacing: 0.8px;
+    text-transform: uppercase; margin-bottom: 12px;
+  }
+  .col-header.before { color: var(--red); }
+  .col-header.after  { color: var(--green); }
+
+  .meta-row {
+    display: flex; gap: 8px; padding: 5px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.04); font-size: 11.5px;
+  }
+  .meta-row:last-child { border-bottom: none; }
+  .meta-key { color: var(--muted); font-family: 'Space Mono', monospace; font-size: 9.5px; width: 38%; flex-shrink: 0; padding-top: 1px; }
+  .meta-val { color: var(--text); word-break: break-all; line-height: 1.4; }
+  .meta-val.danger { color: #fca5a5; }
+  .meta-val.safe   { color: var(--green); font-style: italic; }
+  .meta-val.muted  { color: var(--muted); font-style: italic; }
+
+  .row-gps    { background: rgba(248,113,113,0.06); border-radius: 4px; padding: 5px 4px; }
+  .row-time   { background: rgba(251,191,36,0.05);  border-radius: 4px; padding: 5px 4px; }
+  .row-device { background: rgba(124,106,247,0.06); border-radius: 4px; padding: 5px 4px; }
+
+  .no-meta {
+    text-align: center; padding: 20px 0;
+    color: var(--muted); font-size: 12px; line-height: 1.7;
+  }
+  .no-meta .em { font-size: 24px; display: block; margin-bottom: 6px; }
+
+  /* ── Size bar ── */
+  .size-bar {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 18px; border-top: 1px solid var(--border);
+    font-size: 11.5px; background: rgba(0,0,0,0.2);
+  }
+  .size-label { color: var(--muted); }
+  .size-val { font-family: 'Space Mono', monospace; color: var(--text); }
+  .size-arrow { color: var(--muted); }
+  .size-saved { margin-left: auto; background: rgba(74,222,128,0.1); color: var(--green); padding: 2px 8px; border-radius: 20px; font-size: 10.5px; font-weight: 600; }
+
+  /* ── Verdict banner ── */
+  .verdict {
+    display: flex; align-items: flex-start; gap: 10px;
+    padding: 12px 18px; font-size: 12.5px; line-height: 1.5;
+    border-top: 1px solid var(--border);
+  }
+  .verdict.pass { background: rgba(74,222,128,0.06); color: #a7f3d0; }
+  .verdict.fail { background: rgba(248,113,113,0.06); color: #fecaca; }
+  .verdict-icon { font-size: 18px; flex-shrink: 0; }
+
+  /* ── Upload test ── */
+  .upload-test-section {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 14px; padding: 24px; margin-top: 40px;
+  }
+  .section-title {
+    font-family: 'Space Mono', monospace; font-size: 11px;
+    color: var(--muted); text-transform: uppercase; letter-spacing: 1.2px;
+    margin-bottom: 14px;
+  }
+  .upload-desc { font-size: 13px; color: var(--muted); margin-bottom: 16px; line-height: 1.6; }
+
+  .fake-chat {
+    border: 1px solid var(--border); border-radius: 10px;
+    overflow: hidden; background: #080812;
+  }
+  .chat-bar {
+    display: flex; align-items: center; gap: 10px;
+    padding: 12px 14px; border-top: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .chat-input {
+    flex: 1; background: #12122a; border: 1px solid var(--border);
+    border-radius: 8px; padding: 9px 12px; color: var(--text);
+    font-family: 'DM Sans', sans-serif; font-size: 13px; outline: none;
+  }
+  .chat-input:focus { border-color: var(--accent); }
+  .attach-btn {
+    background: rgba(124,106,247,0.1); border: 1px solid rgba(124,106,247,0.3);
+    border-radius: 8px; padding: 9px 14px; color: #a78bfa;
+    font-size: 13px; cursor: pointer; font-family: 'DM Sans', sans-serif;
+    font-weight: 600; transition: background 0.15s; white-space: nowrap;
+  }
+  .attach-btn:hover { background: rgba(124,106,247,0.2); }
+  .chat-messages { padding: 16px; min-height: 80px; }
+  .chat-msg {
+    background: rgba(124,106,247,0.1); border: 1px solid rgba(124,106,247,0.2);
+    border-radius: 8px; padding: 8px 12px; font-size: 12.5px; color: #c4b5fd;
+    margin-bottom: 8px; line-height: 1.5;
+  }
+  #chatFileInput { display: none; }
+  .send-btn {
+    background: linear-gradient(135deg, #5b4fcf, #7c6af7);
+    border: none; border-radius: 8px; padding: 9px 16px;
+    color: #fff; font-family: 'DM Sans', sans-serif;
+    font-size: 13px; font-weight: 600; cursor: pointer;
+    transition: opacity 0.15s;
+  }
+  .send-btn:hover { opacity: 0.85; }
+
+  .intercept-log {
+    font-family: 'Space Mono', monospace; font-size: 11px;
+    background: #030308; border: 1px solid var(--border);
+    border-radius: 8px; padding: 12px; margin-top: 14px;
+    min-height: 60px; max-height: 180px; overflow-y: auto;
+    color: #6b7280; line-height: 1.8;
+  }
+  .log-line { display: flex; gap: 8px; }
+  .log-line .ts { color: #374151; flex-shrink: 0; }
+  .log-line .msg { }
+  .log-line.ok  .msg { color: var(--green); }
+  .log-line.err .msg { color: var(--red); }
+  .log-line.inf .msg { color: #a78bfa; }
+  .log-line.dim .msg { color: #4b5563; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <!-- Hero -->
+  <div class="hero">
+    <div class="hero-badge">🛡️ CleanSend — Developer Test Page</div>
+    <h1>Metadata Scrubber<br>Verification Tool</h1>
+    <p class="hero-sub">Drop a file below to see exactly what metadata exists before and after scrubbing.<br>
+    Then test automatic interception using the mock chat form.</p>
+  </div>
+
+  <!-- Extension status -->
+  <div class="ext-status undetected" id="extStatus">
+    <div class="status-dot"></div>
+    <span id="extStatusText">Checking for CleanSend extension…</span>
+  </div>
+
+  <!-- Steps -->
+  <div class="steps">
+    <div class="step">
+      <div class="step-num">STEP 01</div>
+      <div class="step-title">Drop a file</div>
+      <div class="step-desc">Use a real photo from your phone — JPEG with GPS data gives the most dramatic result.</div>
+    </div>
+    <div class="step">
+      <div class="step-num">STEP 02</div>
+      <div class="step-title">See the diff</div>
+      <div class="step-desc">The tool reads raw binary EXIF — showing exact field values before and none after.</div>
+    </div>
+    <div class="step">
+      <div class="step-num">STEP 03</div>
+      <div class="step-title">Test auto-intercept</div>
+      <div class="step-desc">Use the mock chat below — the extension should intercept before "send" and swap the file.</div>
+    </div>
+  </div>
+
+  <!-- Drop zone -->
+  <div class="dropzone" id="dropzone">
+    <div class="dz-icon">🔬</div>
+    <div class="dz-title">Drop a file here, or <span id="browseLink">click to browse</span></div>
+    <div class="dz-sub">JPEG · PNG · PDF — reads actual EXIF binary, shows real metadata values</div>
+    <input type="file" id="fileInput" accept="image/*,.pdf">
+  </div>
+
+  <!-- Results -->
+  <div class="results" id="results"></div>
+
+  <!-- Mock chat upload test -->
+  <div class="upload-test-section">
+    <div class="section-title">🧪 Auto-Intercept Test — Mock Chat</div>
+    <p class="upload-desc">
+      Simulates how CleanSend intercepts files in real chat apps (WhatsApp Web, Telegram, Slack, Discord, etc.).<br>
+      Attach a file using the button below. The extension patches <code style="background:#1a1a2e;padding:1px 5px;border-radius:3px;font-size:11px">FormData</code> and <code style="background:#1a1a2e;padding:1px 5px;border-radius:3px;font-size:11px">fetch</code> — the log shows whether the clean or original file was sent.
+    </p>
+    <div class="fake-chat">
+      <div class="chat-messages" id="chatMessages">
+        <div class="chat-msg">👋 This is a mock chat. Attach a file and click Send to test interception.</div>
+      </div>
+      <div class="chat-bar">
+        <button class="attach-btn" id="attachBtn">📎 Attach File</button>
+        <input type="file" id="chatFileInput" accept="image/*,.pdf">
+        <input class="chat-input" type="text" placeholder="Type a message…" id="chatMsg" value="Check out this photo!">
+        <button class="send-btn" id="sendBtn">Send</button>
+      </div>
+    </div>
+    <div class="intercept-log" id="interceptLog">
+      <div class="log-line dim"><span class="ts">[--:--:--]</span><span class="msg">Waiting for file attachment…</span></div>
+    </div>
+  </div>
+
+  <!-- ── Verify received file ── -->
+  <div class="verify-section">
+    <div class="section-title">🔍 Verify a Received File — Did the receiver get clean data?</div>
+    <p class="upload-desc">
+      Download the file from Discord / Gmail / Telegram after it was sent. Drop it here to scan it.<br>
+      This reads the raw binary — the same way ExifTool does — and shows every metadata field present.
+    </p>
+    <div class="verify-zone" id="verifyZone">
+      <div class="dz-icon">📥</div>
+      <div class="dz-title">Drop the <strong>received / downloaded</strong> file here, or <span id="verifyBrowse">click to browse</span></div>
+      <div class="dz-sub">The file you or the receiver downloaded — not the original. Checks what metadata it actually contains.</div>
+      <input type="file" id="verifyInput" accept="image/*,.pdf">
+    </div>
+    <div id="verifyResult"></div>
+  </div>
+
+</div>
+
+<script>
+// ════════════════════════════════════════════════════════════
+// CHECK EXTENSION
+// ════════════════════════════════════════════════════════════
+setTimeout(() => {
+  const el = document.getElementById('extStatus');
+  const txt = document.getElementById('extStatusText');
+  if (window.__cleansendInjected) {
+    el.className = 'ext-status detected';
+    txt.textContent = '✅ CleanSend extension detected and active — FormData/fetch are patched';
+  } else {
+    el.className = 'ext-status undetected';
+    txt.textContent = '⚠️ CleanSend extension NOT detected. Load it in chrome://extensions first.';
+  }
+}, 600);
+
+// ════════════════════════════════════════════════════════════
+// EXIF PARSER (reads actual binary)
+// ════════════════════════════════════════════════════════════
+const EXIF_TAGS = {
+  0x010F:{name:'Camera Make',cat:'device'},
+  0x0110:{name:'Camera Model',cat:'device'},
+  0x0112:{name:'Orientation',cat:'other'},
+  0x0131:{name:'Software',cat:'device'},
+  0x0132:{name:'Date/Time',cat:'time'},
+  0x013B:{name:'Artist',cat:'author'},
+  0x8298:{name:'Copyright',cat:'author'},
+  0x8769:{name:'EXIF Sub-IFD',cat:'other'},
+  0x8825:{name:'GPS IFD',cat:'gps'},
+  0x9003:{name:'Date Original',cat:'time'},
+  0x9004:{name:'Date Digitized',cat:'time'},
+  0x9286:{name:'User Comment',cat:'author'},
+  0xA420:{name:'Image Unique ID',cat:'device'},
+  0xA431:{name:'Camera Serial No.',cat:'device'},
+  0xA434:{name:'Lens Model',cat:'device'},
+};
+const GPS_TAGS = {0:'GPS Version',1:'Lat Ref',2:'Latitude',3:'Lon Ref',4:'Longitude',5:'Alt Ref',6:'Altitude',7:'GPS Time',29:'GPS Date'};
+
+function parseJpegExif(buf) {
+  const fields = [];
+  const view = new DataView(buf);
+  if(view.byteLength<4||view.getUint16(0)!==0xFFD8) return fields;
+  let off=2;
+  while(off+4<=view.byteLength){
+    const mk=view.getUint16(off);
+    if(mk===0xFFDA||mk===0xFFD9) break;
+    if((mk&0xFF00)!==0xFF00){off++;continue;}
+    const segLen=view.getUint16(off+2);
+    if(mk===0xFFE1&&segLen>10){
+      const s=String.fromCharCode(view.getUint8(off+4),view.getUint8(off+5),view.getUint8(off+6),view.getUint8(off+7));
+      if(s==='Exif') _parseTIFF(view,off+10,fields,buf);
+      try{
+        const xmpPeek=new TextDecoder('utf-8',{fatal:false}).decode(new Uint8Array(buf,off+4,Math.min(50,segLen-2)));
+        if(xmpPeek.includes('ns.adobe.com')) fields.push({tag:'XMP Block',value:'Adobe XMP metadata present',cat:'other'});
+      }catch(e){}
+    }
+    if(mk===0xFFED) fields.push({tag:'IPTC / Photoshop',value:'Photoshop metadata block present',cat:'other'});
+    if(mk===0xFFFE&&segLen>2){
+      try{const c=new TextDecoder().decode(new Uint8Array(buf,off+4,segLen-2)).replace(/\0/g,'').trim();if(c)fields.push({tag:'JPEG Comment',value:c.slice(0,100),cat:'author'});}catch(e){}
+    }
+    off+=2+segLen;
+  }
+  return fields;
+}
+
+function _parseTIFF(view,base,fields,buf){
+  if(base+8>view.byteLength)return;
+  const bo=view.getUint16(base)===0x4949;
+  const g16=o=>view.getUint16(base+o,bo);
+  const g32=o=>view.getUint32(base+o,bo);
+  const gStr=(o,len)=>{let s='';for(let i=0;i<len&&(base+o+i)<view.byteLength;i++){const c=view.getUint8(base+o+i);if(c===0)break;s+=String.fromCharCode(c);}return s.trim();};
+  const gRat=o=>{if(base+o+8>view.byteLength)return'?';const n=g32(o),d=g32(o+4);return d?+(n/d).toFixed(6):n;};
+  if(g16(2)!==42)return;
+  _readDir(view,base,g32(4),bo,g16,g32,gStr,gRat,fields,false);
+}
+
+function _readDir(view,base,off,bo,g16,g32,gStr,gRat,fields,isGps){
+  if(base+off+2>view.byteLength)return;
+  const cnt=g16(off);
+  if(cnt>256)return;
+  for(let i=0;i<cnt;i++){
+    const e=off+2+i*12;
+    if(base+e+12>view.byteLength)break;
+    const tag=g16(e),type=g16(e+2),count=g32(e+4),vOff=e+8;
+    if(tag===0x8769){_readDir(view,base,g32(vOff),bo,g16,g32,gStr,gRat,fields,false);continue;}
+    if(tag===0x8825){_readDir(view,base,g32(vOff),bo,g16,g32,gStr,gRat,fields,true);fields.push({tag:'GPS Block',value:'Location data IFD embedded in file',cat:'gps'});continue;}
+    let val='';
+    if(type===2){val=count<=4?gStr(vOff,count):gStr(g32(vOff),count);}
+    else if(type===3){val=count===1?g16(vOff).toString():`[${count} values]`;}
+    else if(type===4){val=count===1?g32(vOff).toString():`[${count} values]`;}
+    else if(type===5){const ro=g32(vOff);val=Array.from({length:Math.min(count,3)},(_,r)=>gRat(ro+r*8)).join(', ')+(count>3?'…':'');}
+    else if(type===7){val=`[${count} bytes]`;}
+    if(!val)continue;
+    if(isGps&&GPS_TAGS[tag]){fields.push({tag:`GPS: ${GPS_TAGS[tag]}`,value:String(val),cat:'gps'});continue;}
+    const info=EXIF_TAGS[tag];
+    if(info)fields.push({tag:info.name,value:String(val),cat:info.cat});
+  }
+}
+
+function parsePngMeta(buf){
+  const fields=[];
+  const view=new DataView(buf);
+  const SIG=[137,80,78,71,13,10,26,10];
+  for(let i=0;i<8;i++)if(view.getUint8(i)!==SIG[i])return fields;
+  let off=8;
+  const dec=new TextDecoder();
+  while(off+12<=view.byteLength){
+    const len=view.getUint32(off);
+    const type=dec.decode(new Uint8Array(buf,off+4,4));
+    if(type==='tEXt'||type==='iTXt'){
+      try{const raw=dec.decode(new Uint8Array(buf,off+8,len));const nul=raw.indexOf('\0');const k=nul>=0?raw.slice(0,nul):type;const v=nul>=0?raw.slice(nul+1).replace(/\0/g,'').trim():'';if(k&&v)fields.push({tag:k,value:v.slice(0,120),cat:/date|time/i.test(k)?'time':/author|software|copy/i.test(k)?'author':'other'});}catch(e){}
+    }
+    if(type==='tIME'){const yr=view.getUint16(off+8),mo=view.getUint8(off+10),dy=view.getUint8(off+11);fields.push({tag:'Last Modified',value:`${yr}-${String(mo).padStart(2,'0')}-${String(dy).padStart(2,'0')}`,cat:'time'});}
+    if(type==='IEND')break;
+    off+=12+len;
+  }
+  return fields;
+}
+
+function parsePdfMeta(buf){
+  const text=new TextDecoder('latin1').decode(new Uint8Array(buf));
+  const fields=[];
+  const defs=[['Author','author'],['Creator','device'],['Producer','device'],['Title','author'],['Keywords','author'],['CreationDate','time'],['ModDate','time']];
+  for(const[k,cat]of defs){const m=text.match(new RegExp('\\/'+k+'\\s*\\(([^)]+)\\)'));if(m&&m[1].trim())fields.push({tag:k,value:m[1].trim().slice(0,100),cat});}
+  if(/xpacket begin/i.test(text))fields.push({tag:'XMP Stream',value:'Adobe XMP metadata block present',cat:'other'});
+  return fields;
+}
+
+// ════════════════════════════════════════════════════════════
+// BINARY SCRUBBERS
+// ════════════════════════════════════════════════════════════
+function stripJpeg(buf){
+  const view=new DataView(buf);
+  if(view.getUint16(0)!==0xFFD8)throw new Error('Not a JPEG');
+  const keep=[new Uint8Array([0xFF,0xD8])];let off=2;
+  while(off+4<=view.byteLength){
+    const mk=view.getUint16(off);
+    if(mk===0xFFDA){keep.push(new Uint8Array(buf,off));break;}
+    if(mk===0xFFD9){keep.push(new Uint8Array([0xFF,0xD9]));break;}
+    if((mk&0xFF00)!==0xFF00)break;
+    const segLen=view.getUint16(off+2);
+    const isMeta=mk===0xFFFE||(mk>=0xFFE1&&mk<=0xFFEF);
+    if(!isMeta||mk===0xFFE0)keep.push(new Uint8Array(buf,off,2+segLen));
+    off+=2+segLen;
+  }
+  const out=new Uint8Array(keep.reduce((s,c)=>s+c.byteLength,0));let pos=0;
+  for(const c of keep){out.set(c,pos);pos+=c.byteLength;}
+  return out.buffer;
+}
+
+function stripPng(buf){
+  const view=new DataView(buf);
+  const SIG=[137,80,78,71,13,10,26,10];
+  for(let i=0;i<8;i++)if(view.getUint8(i)!==SIG[i])throw new Error('Not a PNG');
+  const STRIP=new Set(['tEXt','iTXt','zTXt','tIME','eXIf','iCCP']);
+  const keep=[new Uint8Array(buf,0,8)];let off=8;
+  while(off+12<=view.byteLength){
+    const len=view.getUint32(off),type=String.fromCharCode(...new Uint8Array(buf,off+4,4)),tot=4+4+len+4;
+    if(!STRIP.has(type))keep.push(new Uint8Array(buf,off,tot));
+    if(type==='IEND')break;off+=tot;
+  }
+  const out=new Uint8Array(keep.reduce((s,c)=>s+c.byteLength,0));let pos=0;
+  for(const c of keep){out.set(c,pos);pos+=c.byteLength;}
+  return out.buffer;
+}
+
+function stripPdf(buf){
+  const bytes=new Uint8Array(buf.slice(0));
+  let text='';for(let i=0;i<bytes.length;i++)text+=String.fromCharCode(bytes[i]);
+  const KEYS=['Author','Creator','Producer','Title','Subject','Keywords','CreationDate','ModDate'];
+  for(const key of KEYS){
+    const re=new RegExp('\\/'+key+'\\s*\\(([^)]*)\\)','g');let m;
+    while((m=re.exec(text))!==null&&m[1].length>0){
+      const s=m.index+m[0].indexOf('(')+1;
+      for(let i=s;i<s+m[1].length;i++)bytes[i]=0x20;
+    }
+  }
+  return bytes.buffer;
+}
+
+// ════════════════════════════════════════════════════════════
+// BUILD RESULT CARD
+// ════════════════════════════════════════════════════════════
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function fmtBytes(b){if(b<1024)return b+' B';if(b<1<<20)return(b/1024).toFixed(1)+' KB';return(b/1048576).toFixed(2)+' MB';}
+function rowCls(cat){return{gps:'row-gps',time:'row-time',device:'row-device'}[cat]||'';}
+
+function buildMetaRows(fields, side) {
+  if(!fields||fields.length===0){
+    if(side==='after') return `<div class="no-meta"><span class="em">🛡️</span><strong style="color:var(--green)">All metadata removed.</strong><br>Binary stripped — no re-encoding, no new metadata added.</div>`;
+    return `<div class="no-meta"><span class="em">✅</span>No readable metadata found.<br><span style="font-size:11px">File may still have been scrubbed for safety.</span></div>`;
+  }
+  return fields.map(f=>`
+    <div class="meta-row ${rowCls(f.cat)}">
+      <span class="meta-key">${esc(f.tag)}</span>
+      <span class="meta-val ${side==='before'?'danger':'safe'}">${side==='before'?esc(f.value):'— removed —'}</span>
+    </div>`).join('');
+}
+
+async function processFile(file) {
+  const results = document.getElementById('results');
+  const name = file.name.toLowerCase();
+  const type = file.type.toLowerCase();
+  const buf = await file.arrayBuffer();
+
+  // Parse BEFORE
+  let beforeFields = [];
+  let isJpeg = type.includes('jpeg')||type.includes('jpg')||name.endsWith('.jpg')||name.endsWith('.jpeg');
+  let isPng  = type.includes('png')||name.endsWith('.png');
+  let isPdf  = type.includes('pdf')||name.endsWith('.pdf');
+
+  if(isJpeg)      beforeFields = parseJpegExif(buf);
+  else if(isPng)  beforeFields = parsePngMeta(buf);
+  else if(isPdf)  beforeFields = parsePdfMeta(buf);
+
+  // Scrub
+  let cleanBuf, cleanSize, err=null;
+  try {
+    if(isJpeg)      cleanBuf = stripJpeg(buf);
+    else if(isPng)  cleanBuf = stripPng(buf);
+    else if(isPdf)  cleanBuf = stripPdf(buf);
+    else { err = 'Unsupported file type for binary stripping'; cleanBuf = buf; }
+    cleanSize = cleanBuf.byteLength;
+  } catch(e) { err = e.message; cleanBuf = buf; cleanSize = buf.byteLength; }
+
+  // Parse AFTER (verify)
+  let afterFields = [];
+  if(!err){
+    if(isJpeg)      afterFields = parseJpegExif(cleanBuf);
+    else if(isPng)  afterFields = parsePngMeta(cleanBuf);
+    else if(isPdf)  afterFields = parsePdfMeta(cleanBuf);
+  }
+
+  const hasMeta = beforeFields.length > 0;
+  const stillHas = afterFields.length > 0;
+  const pass = hasMeta && !stillHas;
+  const pct = file.size>0?Math.round((1-cleanSize/file.size)*100):0;
+
+  const card = document.createElement('div');
+  card.className = 'result-card';
+  card.innerHTML = `
+    <div class="card-header">
+      <div class="card-title">
+        <span>${isJpeg?'🖼':'📄'}</span>
+        <span>${esc(file.name)}</span>
+      </div>
+      <div class="card-badges">
+        ${hasMeta ? `<span class="badge red">⚠ ${beforeFields.length} metadata fields</span>` : `<span class="badge yellow">No EXIF found</span>`}
+        ${!err ? `<span class="badge green">✓ Scrubbed</span>` : `<span class="badge red">Error</span>`}
+        ${pass ? `<span class="badge purple">✓ Verified clean</span>` : stillHas ? `<span class="badge red">⚠ Still has metadata</span>` : ''}
+      </div>
+    </div>
+    <div class="cols">
+      <div class="col">
+        <div class="col-header before">🔴 BEFORE — Original file</div>
+        ${buildMetaRows(beforeFields, 'before')}
+      </div>
+      <div class="col">
+        <div class="col-header after">🟢 AFTER — Stripped file (re-parsed)</div>
+        ${buildMetaRows(afterFields.length > 0 ? afterFields : null, 'after')}
+      </div>
+    </div>
+    <div class="size-bar">
+      <span class="size-label">File size:</span>
+      <span class="size-val">${fmtBytes(file.size)}</span>
+      <span class="size-arrow">→</span>
+      <span class="size-val" style="color:var(--green)">${fmtBytes(cleanSize)}</span>
+      ${pct>0?`<span class="size-saved">−${pct}% smaller</span>`:'<span class="size-saved" style="background:rgba(251,191,36,0.1);color:var(--yellow)">Same size (PDF in-place)</span>'}
+    </div>
+    <div class="verdict ${pass?'pass':hasMeta&&stillHas?'fail':'pass'}">
+      <span class="verdict-icon">${pass?'✅':hasMeta&&stillHas?'❌':'ℹ️'}</span>
+      <span>
+        ${pass ? `<strong>PASS:</strong> ${beforeFields.length} metadata fields found in original, 0 found after stripping. Binary CDR confirmed working.`
+               : hasMeta&&stillHas ? `<strong>FAIL:</strong> ${afterFields.length} fields still present after scrub — check console for errors.`
+               : !hasMeta ? `<strong>INFO:</strong> No readable EXIF found in this file. It may not have had metadata to begin with, or uses an uncommon format. Scrubbing still ran.`
+               : err ? `<strong>ERROR:</strong> ${esc(err)}`
+               : '<strong>OK</strong>'}
+      </span>
+    </div>`;
+
+  results.insertBefore(card, results.firstChild);
+}
+
+// ════════════════════════════════════════════════════════════
+// DROP ZONE
+// ════════════════════════════════════════════════════════════
+const dz = document.getElementById('dropzone');
+const fi = document.getElementById('fileInput');
+document.getElementById('browseLink').onclick = e => { e.stopPropagation(); fi.click(); };
+dz.onclick = () => fi.click();
+fi.onchange = () => { if(fi.files[0]) processFile(fi.files[0]); };
+dz.ondragover = e => { e.preventDefault(); dz.classList.add('over'); };
+dz.ondragleave = () => dz.classList.remove('over');
+dz.ondrop = e => { e.preventDefault(); dz.classList.remove('over'); if(e.dataTransfer.files[0]) processFile(e.dataTransfer.files[0]); };
+
+// ════════════════════════════════════════════════════════════
+// MOCK CHAT — tests FormData/fetch interception
+// ════════════════════════════════════════════════════════════
+let pendingChatFile = null;
+const log = document.getElementById('interceptLog');
+const messages = document.getElementById('chatMessages');
+
+function addLog(msg, cls='inf') {
+  const now = new Date();
+  const ts = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}:${String(now.getSeconds()).padStart(2,'0')}`;
+  const line = document.createElement('div');
+  line.className = `log-line ${cls}`;
+  line.innerHTML = `<span class="ts">[${ts}]</span><span class="msg">${msg}</span>`;
+  log.appendChild(line);
+  log.scrollTop = log.scrollHeight;
+}
+
+document.getElementById('attachBtn').onclick = () => document.getElementById('chatFileInput').click();
+document.getElementById('chatFileInput').onchange = (e) => {
+  pendingChatFile = e.target.files[0];
+  if(pendingChatFile) {
+    addLog(`📎 File selected: ${pendingChatFile.name} (${fmtBytes(pendingChatFile.size)})`, 'inf');
+    addLog(`Waiting for Send…`, 'dim');
+  }
+};
+
+document.getElementById('sendBtn').onclick = async () => {
+  if(!pendingChatFile) { addLog('No file attached — attach a file first', 'err'); return; }
+
+  addLog(`🚀 Send clicked — building FormData…`, 'inf');
+
+  const fd = new FormData();
+  fd.append('message', document.getElementById('chatMsg').value);
+  fd.append('file', pendingChatFile, pendingChatFile.name);
+
+  addLog(`FormData.append() called with: ${pendingChatFile.name}`, 'dim');
+  addLog(`Resolving clean files via extension…`, 'dim');
+
+  // Resolve pending swaps if extension patched FormData
+  let swapped = 0;
+  if(fd._resolveCleanFiles) {
+    swapped = await fd._resolveCleanFiles();
+  }
+
+  // Read back what's actually in the FormData now
+  const actualFile = fd.get('file');
+
+  if(swapped > 0 && actualFile instanceof File) {
+    addLog(`✅ INTERCEPTED: extension swapped file before send`, 'ok');
+    addLog(`   Original: ${pendingChatFile.name} (${fmtBytes(pendingChatFile.size)})`, 'dim');
+    addLog(`   Sent:     ${actualFile.name} (${fmtBytes(actualFile.size)}) — metadata stripped`, 'ok');
+
+    // Show size diff
+    const diff = pendingChatFile.size - actualFile.size;
+    if(diff > 0) addLog(`   Removed ${fmtBytes(diff)} of metadata`, 'ok');
+
+    const msg = document.createElement('div');
+    msg.className = 'chat-msg';
+    msg.innerHTML = `✅ <strong>Sent clean:</strong> ${actualFile.name} · ${fmtBytes(actualFile.size)} (was ${fmtBytes(pendingChatFile.size)}) — metadata stripped by CleanSend`;
+    messages.appendChild(msg);
+  } else if(actualFile instanceof File) {
+    addLog(`⚠️ Extension NOT active or file not supported`, 'err');
+    addLog(`   File sent AS-IS: ${actualFile.name} (${fmtBytes(actualFile.size)})`, 'err');
+    addLog(`   Metadata was NOT removed. Is the extension enabled?`, 'err');
+
+    const msg = document.createElement('div');
+    msg.className = 'chat-msg';
+    msg.style.borderColor = 'rgba(248,113,113,0.3)';
+    msg.style.color = '#fca5a5';
+    msg.innerHTML = `⚠️ <strong>Sent original:</strong> ${actualFile.name} — metadata NOT stripped`;
+    messages.appendChild(msg);
+  }
+
+  messages.scrollTop = messages.scrollHeight;
+  pendingChatFile = null;
+  document.getElementById('chatFileInput').value = '';
+};
+
+// Listen for intercept events from extension
+window.addEventListener('message', e => {
+  if(e.data?.type === 'CLEANSEND_INTERCEPTED') {
+    addLog(`🛡️ Extension confirmed: ${e.data.count} file(s) intercepted at network layer`, 'ok');
+  }
+});
+
+// ════════════════════════════════════════════════════════════
+// VERIFY RECEIVED FILE — checks if a file is clean or dirty
+// ════════════════════════════════════════════════════════════
+const verifyInput = document.getElementById('verifyInput');
+const verifyZone  = document.getElementById('verifyZone');
+
+document.getElementById('verifyBrowse').onclick = e => { e.stopPropagation(); verifyInput.click(); };
+verifyZone.onclick = () => verifyInput.click();
+verifyInput.onchange = () => { if(verifyInput.files[0]) verifyFile(verifyInput.files[0]); };
+verifyZone.ondragover = e => { e.preventDefault(); verifyZone.classList.add('over'); };
+verifyZone.ondragleave = () => verifyZone.classList.remove('over');
+verifyZone.ondrop = e => {
+  e.preventDefault(); verifyZone.classList.remove('over');
+  if(e.dataTransfer.files[0]) verifyFile(e.dataTransfer.files[0]);
+};
+
+async function verifyFile(file) {
+  const out = document.getElementById('verifyResult');
+  out.innerHTML = `<div style="color:var(--muted);font-size:12px;padding:12px 0">Scanning ${file.name}...</div>`;
+
+  const buf  = await file.arrayBuffer();
+  const name = file.name.toLowerCase();
+  const type = file.type.toLowerCase();
+
+  let fields = [];
+  if(type.includes('jpeg')||type.includes('jpg')||name.endsWith('.jpg')||name.endsWith('.jpeg'))
+    fields = parseJpegExif(buf);
+  else if(type.includes('png')||name.endsWith('.png'))
+    fields = parsePngMeta(buf);
+  else if(type.includes('pdf')||name.endsWith('.pdf'))
+    fields = parsePdfMeta(buf);
+
+  const SENSITIVE_CATS = new Set(['gps','time','device','author']);
+  const sensitive = fields.filter(f => SENSITIVE_CATS.has(f.cat));
+  const isClean = fields.length === 0;
+  const hasSensitive = sensitive.length > 0;
+
+  const catLabel = { gps:'GPS Location', time:'Timestamp', device:'Device ID', author:'Author Info', other:'Other' };
+  const catColor = { gps:'var(--red)', time:'var(--yellow)', device:'#a78bfa', author:'#60a5fa', other:'var(--muted)' };
+  const riskIcon = { gps:'📍', time:'🕐', device:'📱', author:'👤', other:'ℹ️' };
+
+  const verdictHtml = isClean
+    ? `<div class="verify-verdict pass"><span class="v-icon">✅</span><div><div class="v-title">File is CLEAN — no metadata found</div><div class="v-sub">No EXIF, GPS, timestamps or device info. CleanSend worked correctly.</div></div></div>`
+    : hasSensitive
+    ? `<div class="verify-verdict fail"><span class="v-icon">🚨</span><div><div class="v-title">WARNING — ${sensitive.length} sensitive field${sensitive.length>1?'s':''} detected</div><div class="v-sub">This file still has data that could identify you or your location. The extension may not have intercepted this upload.</div></div></div>`
+    : `<div class="verify-verdict warn"><span class="v-icon">⚠️</span><div><div class="v-title">${fields.length} non-sensitive field${fields.length>1?'s':''} found</div><div class="v-sub">No GPS or device IDs. Minor metadata remains (e.g. colour profile, resolution). Generally safe.</div></div></div>`;
+
+  const tableHtml = fields.length > 0
+    ? `<table class="verify-table">
+        <thead><tr><th>Field</th><th>Value</th><th>Category</th></tr></thead>
+        <tbody>${fields.map(f=>`<tr class="${f.cat==='gps'?'row-gps':f.cat==='time'?'row-time':f.cat==='device'?'row-device':''}">
+          <td class="vt-key">${esc(f.tag)}</td>
+          <td class="vt-val">${esc(f.value)}</td>
+          <td class="vt-risk" style="color:${catColor[f.cat]||'var(--muted)'}">${riskIcon[f.cat]||''} ${catLabel[f.cat]||'Other'}</td>
+        </tr>`).join('')}</tbody>
+      </table>`
+    : `<div style="text-align:center;padding:20px 0;color:var(--muted);font-size:12.5px;line-height:1.8">
+        <div style="font-size:28px;margin-bottom:8px">🛡️</div>
+        Binary scan complete — zero metadata fields found in file.<br>
+        <span style="font-size:11px">GPS, timestamps, camera model, device ID — all absent.</span>
+      </div>`;
+
+  const infoHtml = `<div class="verify-info">
+    <span>📄 ${esc(file.name)}</span>
+    <span>${fmtBytes(file.size)}</span>
+    <span>${file.type||'unknown'}</span>
+    <span style="color:${isClean?'var(--green)':hasSensitive?'var(--red)':'var(--yellow)'}">
+      ${isClean?'✅ Clean':hasSensitive?`🚨 ${sensitive.length} sensitive fields`:`⚠️ ${fields.length} fields`}
+    </span>
+  </div>`;
+
+  out.innerHTML = verdictHtml + infoHtml + tableHtml;
+}
+</script>
+
+<style>
+.verify-section {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 14px; padding: 24px; margin-top: 28px;
+}
+.verify-zone {
+  border: 2px dashed var(--border); border-radius: 11px;
+  padding: 28px; text-align: center; cursor: pointer;
+  background: rgba(0,0,0,0.2); transition: all 0.2s; margin-bottom: 16px;
+}
+.verify-zone:hover, .verify-zone.over { border-color: var(--green); border-style: solid; }
+.verify-zone .dz-title { font-size: 13.5px; font-weight: 600; color: #fff; margin-top: 8px; }
+.verify-zone .dz-title span { color: var(--green); text-decoration: underline; cursor: pointer; }
+.verify-zone .dz-sub { font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+.verify-verdict {
+  display: flex; align-items: flex-start; gap: 12px;
+  border-radius: 10px; padding: 14px 16px; margin-bottom: 12px; border: 1px solid;
+}
+.verify-verdict.pass { background: rgba(74,222,128,0.08); border-color: rgba(74,222,128,0.3); }
+.verify-verdict.fail { background: rgba(248,113,113,0.08); border-color: rgba(248,113,113,0.3); }
+.verify-verdict.warn { background: rgba(251,191,36,0.08);  border-color: rgba(251,191,36,0.3); }
+.v-icon { font-size: 22px; flex-shrink: 0; }
+.v-title { font-size: 14px; font-weight: 700; color: #fff; margin-bottom: 3px; }
+.v-sub { font-size: 12px; color: var(--muted); line-height: 1.5; }
+.verify-info {
+  display: flex; gap: 16px; flex-wrap: wrap; font-size: 11px;
+  color: var(--muted); font-family: 'Space Mono', monospace;
+  padding: 8px 0 12px; border-bottom: 1px solid var(--border); margin-bottom: 12px;
+}
+.verify-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.verify-table thead tr { border-bottom: 1px solid var(--border); }
+.verify-table th { text-align: left; padding: 6px 8px; color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: 0.8px; font-weight: 600; }
+.verify-table td { padding: 6px 8px; vertical-align: top; border-bottom: 1px solid rgba(255,255,255,0.03); }
+.verify-table tr:last-child td { border-bottom: none; }
+.vt-key { font-family: 'Space Mono', monospace; font-size: 10px; color: var(--muted); width: 28%; }
+.vt-val { color: var(--text); word-break: break-all; line-height: 1.4; }
+.vt-risk { font-size: 10.5px; font-weight: 600; white-space: nowrap; width: 22%; }
+</style>
+</body>
+</html>
